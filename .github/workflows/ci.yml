@@ -31,3 +31,23 @@ jobs:
         run: ruff check . --output-format=github
       - name: Tests
         run: python -m pytest -ra --cov=. --cov-report=term-missing
+
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 installs backports 3.13 doesn't, so each version resolves a different set.
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install pip-audit
+        run: pip install pip-audit
+      # A CVE with no fixed release yet: add --ignore-vuln <ID> with a comment saying why, and drop it once fixed.
+      - name: Audit dependencies (pip-audit)
+        run: pip-audit -r requirements.txt -r requirements-dev.txt

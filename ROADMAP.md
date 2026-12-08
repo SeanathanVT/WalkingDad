@@ -274,7 +274,7 @@ Pull/merge requests and pushes to `main`/`development` run the lint and test sui
 |---|---|
 | **GitHub Actions** | `.github/workflows/ci.yml` on `ubuntu-latest`, Python 3.10 (the supported floor) and 3.13. Pushes run only on `main`/`development`, so a PR branch isn't tested twice |
 | **GitLab CI** | `.gitlab-ci.yml` on the `python:3.10` and `python:3.13` images. Runs a merge-request pipeline when an MR is open, otherwise a branch pipeline, and shows the coverage percentage and a Cobertura report in the MR |
-| **Steps** | `pip install -r requirements.txt -r requirements-dev.txt`, `python -m playwright install --with-deps chromium-headless-shell`, `ruff check .`, `python -m pytest --cov=.`. CI reports coverage but never fails on it |
+| **Steps** | `pip install -r requirements.txt -r requirements-dev.txt`, `python -m playwright install --with-deps chromium-headless-shell`, `ruff check .`, `python -m pytest --cov=.`. CI reports coverage but never fails on it. A separate `audit` job runs `pip-audit` (2.11) |
 | **Lint** | `ruff` pinned in `requirements-dev.txt`, since its default rule set changes between releases. `pyproject.toml` ignores only rules that flag deliberate project style (root logger, catch-all excepts around BLE I/O, naive local datetimes, a `ValueError` raised to share an `except` clause) |
 | **Linux only** | BLE is fully mocked, so no Bluetooth hardware or OS-specific stack is needed. `tests/test_run.py` assumes POSIX (macOS/Linux) |
 
@@ -331,12 +331,14 @@ Read-only mode for an older checkout pointed at newer data was considered and de
 
 ---
 
-### 2.11 Dependency Vulnerability Scanning
-- **Status:** Planned
+### ✅ 2.11 Dependency Vulnerability Scanning
+- **Status:** ✅ Complete
+- **Changelog:** `[Unreleased]`
 - **Priority:** Medium
+- **Files Modified:** `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `.github/dependabot.yml`, `README.md`
 - **Problem:** Pinning versions (2.6) fixes what's installed but doesn't catch a known CVE in whatever gets pinned, or a new one disclosed later against an already-pinned version.
-- **Solution:** Enable Dependabot security alerts on the repo, and/or run `pip-audit` against `requirements.txt` in CI (2.7).
-- **Implementation:** A `.github/dependabot.yml` for version-update PRs plus security alerts; a `pip-audit` step added to both CI configs from 2.7.
+- **Solution:** Run `pip-audit` on every pipeline in both CI configs (2.7), and have Dependabot open monthly version-update PRs.
+- **Implementation:** An `audit` job in both CI configs, on Python 3.10 and 3.13, runs `pip-audit -r requirements.txt -r requirements-dev.txt`. It resolves the files the way `pip install` would, so it checks every package CI installs, transitive ones included, and 3.10's backports differ from 3.13's. Because the ranges from 2.6 install the newest allowed release, every pipeline checks current advisories against current releases, with no scheduled run. Any known vulnerability fails the job; one with no fixed release yet is skipped with `--ignore-vuln <ID>` and a comment saying why, removed once a fix ships. `.github/dependabot.yml` opens one grouped PR a month each for `pip` and `github-actions`, against `development`. GitHub's Dependabot alerts (a repo setting) cover `main` between pipelines. Dependabot security updates stay off in the repo settings: their PRs always target the default branch, which would bypass `development`; GitLab has only the `audit` job, since its built-in Dependency Scanning needs the Ultimate tier.
 
 ---
 

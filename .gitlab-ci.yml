@@ -30,6 +30,17 @@ test:
         coverage_format: cobertura
         path: coverage.xml
 
+audit:
+  image: python:$PYTHON_VERSION-slim
+  parallel:
+    matrix:
+      # 3.10 installs backports 3.13 doesn't, so each version resolves a different set.
+      - PYTHON_VERSION: ["3.10", "3.13"]
+  script:
+    - pip install pip-audit
+    # A CVE with no fixed release yet: add --ignore-vuln <ID> with a comment saying why, and drop it once fixed.
+    - pip-audit -r requirements.txt -r requirements-dev.txt
+
 # Squash merges make the MR title the commit subject on development.
 mr-title:
   image: python:3.13-slim

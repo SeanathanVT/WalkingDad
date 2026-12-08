@@ -15,6 +15,7 @@ All notable changes to WalkingDad will be documented in this file.
 ### Internal
 
 - **A browser smoke test runs the pages' JavaScript** (ROADMAP 2.12). Headless Chromium clicks through Start, Pause, Resume, and End against a faked treadmill, and checks that each page follows changes made away from it: a resume from the treadmill's remote, an auto-pause, a dropped connection, and a session ended by the stale-pause timer. Running it locally needs `python -m playwright install chromium-headless-shell`; without it the test is skipped.
+- **CI checks dependencies for known vulnerabilities** (ROADMAP 2.11). A `pip-audit` job on GitHub and GitLab fails when any installed package has a published advisory, and Dependabot opens a monthly PR to `development` with dependency and GitHub Actions updates.
 - **Warnings fail the test run**, so a leaked file or socket in a test breaks CI instead of passing with a warning.
 
 ---

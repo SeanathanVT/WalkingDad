@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Version updates only; security alerts come from the repo setting and pip-audit in CI.
+  - package-ecosystem: pip
+    directory: /
+    target-branch: development
+    schedule:
+      interval: monthly
+    groups:
+      pip:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: development
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
