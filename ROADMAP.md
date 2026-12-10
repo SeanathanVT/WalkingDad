@@ -349,7 +349,7 @@ Read-only mode for an older checkout pointed at newer data was considered and de
 - **Files Modified:** `tests/test_browser_smoke.py`, `requirements-dev.txt`, `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `README.md`
 - **Problem:** 2.5's tests drive each route through Flask's test client, but nothing loads the rendered pages in a real browser and clicks through Start → Pause → Resume → End, so a template JavaScript or front-end wiring regression could still slip through.
 - **Solution:** One browser-driven smoke test that boots the app against a mocked BLE device/controller and clicks through the full session lifecycle, asserting each screen renders and each transition lands where expected.
-- **Implementation:** `tests/test_browser_smoke.py` drives headless Chromium through Playwright against the app served by Waitress on a free port, with the real SSE broadcaster and belt sequences running on an asyncio loop against `FakeController`. One test clicks Start, Pause, Resume, Pause, End. The others change state on the server side, with no click, and expect the open page to follow on its own: the remote resuming the belt (1.10), the belt stopping while walking (auto-pause), the connection dropping, and a paused session ending (the stale-pause timer). Without Chromium the tests are skipped locally but fail in CI (`CI` set). Both CI configs install Chromium with `playwright install --with-deps`; the five tests take about 28 s.
+- **Implementation:** `tests/test_browser_smoke.py` drives headless Chromium through Playwright against the app served by Waitress on a free port, with the real SSE broadcaster and belt sequences running on an asyncio loop against `FakeController`. One test clicks Start, Pause, Resume, Pause, End. The others change state on the server side, with no click, and expect the open page to follow on its own: the remote resuming the belt (1.10), the belt stopping while walking (auto-pause), the connection dropping, and a paused session ending (the stale-pause timer). Without Chromium the tests are skipped locally but fail in CI (`CI` set). Both CI configs install Chromium with `playwright install --with-deps`; the browser tests take about 41 s.
 
 ---
 
@@ -607,12 +607,14 @@ Added the missing viewport meta, so phones get a real phone layout instead of a 
 
 ---
 
-### 3.23 Drag the Belt Ladder to Any Speed
-- **Status:** Planned
+### ✅ 3.23 Click or Drag the Belt Ladder to Any Speed
+- **Status:** ✅ Complete
+- **Changelog:** `[Unreleased]`
 - **Priority:** Low
-- **Problem:** The belt ladder (3.21) only steps one notch per click or key, or jumps to a preset; it can't be dragged to a speed.
-- **Solution:** Dragging the ladder (pointer or touch) previews the speed under the pointer and sets it on release, snapped to the speed step and clamped to min/max.
-- **Implementation:** A `POST /set_speed` route taking mph or km/h through `_set_preset_speed()`, so it shares the presets' clamping, locking and ramp handling (1.8). Send only on release, not while dragging, and verify on the pad that a large jump behaves like a preset. The no-JS fallback stays the stepper and preset forms.
+- **Files Modified:** `app.py`, `templates/_belt_ladder.html`, `templates/active_session.html`, `static/ledger.css`, `tests/test_routes.py`, `tests/test_browser_smoke.py`, `README.md`
+- **Problem:** The belt ladder (3.21) only steps one notch per click or key, or jumps to a preset; it can't be clicked or dragged to a speed.
+- **Solution:** Clicking or dragging the Walking ladder (mouse or touch) shows the speed under the pointer and sets it on release, snapped to the speed step and kept within min/max.
+- **Implementation:** `POST /set_speed` takes `kmh` (the unit of the config, the step, and the pad, so 3.4's display toggle won't touch it), returns 400 unless it's a finite number, clamps it to min/max, and snaps it to the nearest of: a step from the floor (`min_speed_kmh + n × speed_step`), Moderate, or Max. Max and Moderate are usually off that grid (6.0 and 4.5 vs. 5.8 and 4.6 with the defaults), so a drag near them lands on them. It goes through `_set_preset_speed()`, so it shares the presets' session lock, the running/transitioning check, and 1.8's command spacing; a min-to-max jump sends the same single `change_speed()` as **Max**. The page snaps the same way for its preview. Pointer Events with pointer capture: press shows the value in a label above the fill, moves update it, release submits a hidden form (a full POST and redirect like the other buttons). Esc, or the browser cancelling the pointer (a vertical swipe on a phone, `touch-action: pan-y`), puts the ladder back and sends nothing; leaving the ladder mid-drag keeps tracking, as a native range input does. While dragging, SSE still updates the speed figure but not the ladder; a belt transition starting mid-drag cancels it, and a Pause from another device in between makes the server ignore the release. The track's hit area is 28 px tall (the bar stays 12 px). Click-to-set is the single-pointer alternative WCAG 2.5.7 asks for; the arrow, Page, Home, and End keys and the stepper and preset forms are unchanged and work without JavaScript. The Paused ladder stays parked. `tests/test_routes.py` covers the snapping, clamping, and rejected input; `tests/test_browser_smoke.py` adds a click, a drag, an Esc-cancelled drag, and a click on the shown speed while the belt ramps elsewhere (about 14 s).
 
 ---
 

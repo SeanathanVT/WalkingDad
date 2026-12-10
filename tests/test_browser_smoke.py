@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import os
 import threading
+import time
 
 import pytest
 from test_ble_async import FakeController, reply
@@ -146,3 +147,68 @@ def test_paused_page_follows_a_server_side_end(page):
     expect(page.get_by_role("button", name="Resume")).to_be_enabled()
     app._end_session(stale=True)  # what the stale-pause timer calls
     expect_screen(page, "start")
+
+
+@pytest.fixture
+def walking(page, monkeypatch):
+    """Walking at 3.0 km/h with the controls ready and the ladder's speeds pinned."""
+    for name, value in [("MIN_SPEED_KMH", 1.0), ("MAX_SPEED_KMH", 6.0), ("SPEED_STEP", 0.6), ("SLOW_WALK_SPEED_KMH", 4.5)]:
+        monkeypatch.setattr(app, name, value)
+    page.get_by_role("button", name="Start walking").click()
+    ladder = page.get_by_role("slider", name="Belt speed")
+    expect(ladder).not_to_have_attribute("aria-disabled", "true")  # start sequence done
+    box = ladder.bounding_box()
+    return ladder, box["y"] + box["height"] / 2, lambda frac: box["x"] + box["width"] * frac
+
+
+def ladder_commands(since, timeout=5):
+    """change_speed() calls after `since`, once the command spacing lets the first through."""
+    deadline = time.monotonic() + timeout
+    while not (sent := [c[1] for c in app.controller.calls[since:] if c[0] == "change_speed"]):
+        assert time.monotonic() < deadline, "no change_speed sent"
+        time.sleep(0.05)
+    return sent
+
+
+def test_ladder_click_sets_the_speed_under_the_pointer(page, walking):
+    _, y, x = walking
+    since = len(app.controller.calls)
+    page.mouse.click(x(0.99), y)
+    assert ladder_commands(since) == [60]
+
+
+def test_ladder_drag_previews_then_sets_on_release(page, walking):
+    ladder, y, x = walking
+    since, commanded = len(app.controller.calls), app._commanded_speed_kmh
+    page.mouse.move(x(0.1), y)
+    page.mouse.down()
+    page.mouse.move(x(0.5), y, steps=5)
+    expect(page.locator("#ladder-value")).to_have_text("2.1 mph")  # 3.4 km/h, the nearest step
+    expect(ladder).to_have_attribute("aria-valuenow", "2.1")
+    assert app._commanded_speed_kmh == commanded  # nothing sent while dragging
+    page.mouse.up()
+    assert ladder_commands(since) == [34]
+
+
+def test_ladder_drag_cancelled_with_escape(page, walking):
+    ladder, y, x = walking
+    commanded = app._commanded_speed_kmh
+    page.mouse.move(x(0.1), y)
+    page.mouse.down()
+    page.mouse.move(x(0.9), y, steps=5)
+    page.keyboard.press("Escape")
+    expect(page.locator("#ladder-value")).to_be_hidden()
+    expect(ladder).to_have_attribute("aria-valuenow", "1.9")  # back to the belt's 3.0 km/h
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    assert app._commanded_speed_kmh == commanded
+
+
+def test_ladder_click_on_the_shown_speed_still_sends_mid_ramp(page, walking):
+    ladder, y, x = walking
+    app.controller.hook = reply(3.4)  # the belt passing 3.4 km/h on its way to Max
+    expect(ladder).to_have_attribute("aria-valuenow", "2.1")
+    app._commanded_speed_kmh = 6.0
+    since = len(app.controller.calls)
+    page.mouse.click(x(0.48), y)
+    assert ladder_commands(since) == [34]

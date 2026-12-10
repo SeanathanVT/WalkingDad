@@ -29,6 +29,7 @@
             </div>
         </div>
         {% with parked = false %}{% include "_belt_ladder.html" %}{% endwith %}
+        <form id="set-speed" method="post" action="{{ url_for('set_speed') }}" hidden><input type="hidden" name="kmh"></form>
     </section>
     <section class="panel s4" aria-label="This session">
         <dl class="ledger">
@@ -49,18 +50,11 @@
   disableButtonsOnSubmit(actionButtons);
   initTransitioning('transitioning-hint', actionButtons, {{ belt_transitioning|tojson }});
 
-  // The ladder drives the existing commands: a click steps one notch toward where it landed, the arrow and Page
-  // keys step, Home and End jump to Slow and Max.
+  // The arrow and Page keys step, Home and End jump to Slow and Max, through the existing commands.
   function press(id) {
     var b = document.getElementById(id) || document.querySelector(id);
     if (b && !b.disabled && ladder.getAttribute('aria-disabled') !== 'true') b.click();
   }
-  ladder.addEventListener('click', function(e) {
-    var r = ladder.getBoundingClientRect();
-    var at = (e.clientX - r.left) / r.width;
-    var now = parseFloat(getComputedStyle(ladder).getPropertyValue('--speed-frac')) || 0;
-    if (Math.abs(at - now) > 0.02) press(at > now ? 'btn-faster' : 'btn-slower');
-  });
   ladder.addEventListener('keydown', function(e) {
     var target = { ArrowRight: 'btn-faster', ArrowUp: 'btn-faster', PageUp: 'btn-faster',
                    ArrowLeft: 'btn-slower', ArrowDown: 'btn-slower', PageDown: 'btn-slower',
@@ -87,9 +81,8 @@
   updateTitle();
 
   var minMph = {{ min_mph|round(1)|tojson }}, maxMph = {{ max_mph|round(1)|tojson }};
-  function showSpeed(mph) {
+  function showLadder(mph) {
     var text = mph.toFixed(1);
-    setStatValue(speedEl, text);
     ladder.setAttribute('aria-valuenow', text);
     ladder.setAttribute('aria-valuetext', text + ' mph');
     ladder.style.setProperty('--speed-frac', Math.min(1, Math.max(0, (mph - minMph) / ((maxMph - minMph) || 1))).toFixed(3));
@@ -97,9 +90,56 @@
       if (Math.abs(parseFloat(s.dataset.mph) - mph) < 0.05) s.setAttribute('aria-current', 'true'); else s.removeAttribute('aria-current');
     });
   }
+  function showSpeed(mph) {
+    setStatValue(speedEl, mph.toFixed(1));
+    if (dragKmh === null) showLadder(mph);
+  }
+
+  // Click or drag the ladder: the speed under the pointer shows while held and is set on release. Snaps like /set_speed.
+  var kmh = {{ ladder_kmh|tojson }}, miPerKm = {{ km_to_mi|tojson }}, dragKmh = null;
+  var valueEl = document.getElementById('ladder-value'), setSpeedForm = document.getElementById('set-speed');
+  function snapKmh(frac) {
+    var k = kmh.min + frac * (kmh.max - kmh.min);
+    var grid = kmh.step > 0 ? kmh.min + Math.round((k - kmh.min) / kmh.step) * kmh.step : k;
+    return [grid, kmh.moderate, kmh.max].reduce(function(a, b) { return Math.abs(b - k) < Math.abs(a - k) ? b : a; });
+  }
+  function dragTo(e) {
+    var r = ladder.getBoundingClientRect();
+    dragKmh = snapKmh(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+    showLadder(dragKmh * miPerKm);
+    valueEl.textContent = (dragKmh * miPerKm).toFixed(1) + ' mph';
+  }
+  function endDrag(send) {
+    if (dragKmh === null) return;
+    var target = dragKmh;
+    dragKmh = null;
+    ladder.classList.remove('dragging');
+    valueEl.hidden = true;
+    // Sent even at the speed shown: mid-ramp, the belt may be heading somewhere else.
+    if (send) {
+      setSpeedForm.elements.kmh.value = target.toFixed(2);
+      setSpeedForm.requestSubmit();
+    } else {
+      showLadder(parseFloat(speedEl.textContent));
+    }
+  }
+  ladder.addEventListener('pointerdown', function(e) {
+    if (e.button !== 0 || ladder.getAttribute('aria-disabled') === 'true') return;
+    ladder.setPointerCapture(e.pointerId);
+    ladder.classList.add('dragging');
+    valueEl.hidden = false;
+    dragTo(e);
+  });
+  ladder.addEventListener('pointermove', function(e) { if (dragKmh !== null) dragTo(e); });
+  ladder.addEventListener('pointerup', function() { endDrag(true); });
+  ladder.addEventListener('pointercancel', function() { endDrag(false); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && dragKmh !== null) { e.preventDefault(); endDrag(false); }
+  });
 
   startStatsStream(function(data) {
     setTransitioning('transitioning-hint', actionButtons, data.belt_transitioning === true);
+    if (ladder.getAttribute('aria-disabled') === 'true') endDrag(false);
     // The server auto-paused the session.
     if (data.is_running === false) {
       window.location.reload();

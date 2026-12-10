@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import logging
+import math
 import os
 import queue
 import signal
@@ -1761,6 +1762,8 @@ def root():
         max_mph=MAX_SPEED_KMH * KM_TO_MI,
         moderate_mph=SLOW_WALK_SPEED_KMH * KM_TO_MI,
         resume_mph=resume_speed_kmh * KM_TO_MI,
+        ladder_kmh={"min": MIN_SPEED_KMH, "max": MAX_SPEED_KMH, "moderate": SLOW_WALK_SPEED_KMH, "step": SPEED_STEP},
+        km_to_mi=KM_TO_MI,
     )
 
 
@@ -2538,6 +2541,20 @@ def increase_speed():
 def max_speed():
     """Set the belt speed to maximum."""
     return _set_preset_speed(MAX_SPEED_KMH)
+
+
+@app.route("/set_speed", methods=["POST"])
+def set_speed():
+    """Set the belt speed picked on the ladder: the nearest step from the floor, Moderate, or Max."""
+    try:
+        kmh = float(request.form["kmh"])
+    except (KeyError, ValueError):
+        return "kmh must be a number.", 400
+    if not math.isfinite(kmh):
+        return "kmh must be a number.", 400
+    kmh = min(MAX_SPEED_KMH, max(MIN_SPEED_KMH, kmh))
+    grid = MIN_SPEED_KMH + round((kmh - MIN_SPEED_KMH) / SPEED_STEP) * SPEED_STEP if SPEED_STEP > 0 else kmh
+    return _set_preset_speed(min((grid, SLOW_WALK_SPEED_KMH, MAX_SPEED_KMH), key=lambda s: abs(s - kmh)))
 
 
 # ── Live JSON endpoint ───────────────────────────────────────────────────
