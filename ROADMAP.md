@@ -577,7 +577,7 @@ Added the missing viewport meta, so phones get a real phone layout instead of a 
 ### 3.20 Settings Sub-Pages
 - **Status:** Planned
 - **Priority:** Medium
-- **Problem:** Settings is one long page whose sections are in the order features shipped (Device first, Server mid-page). Profiles (4.5) sits below Save with its own save model. Labels aren't associated with their inputs (WCAG 1.3.1, 4.1.2), and hints show raw `config.json` keys.
+- **Problem:** Settings is one long page whose sections are in the order features shipped (Device first, Server mid-page). Profiles (4.5) sits below Save with its own save model. Labels aren't associated with their inputs (WCAG 1.3.1, 4.1.2), and hints show raw `config.json` keys, which can contradict their label since 3.4 (`kcal_per_mile` under Calories per km, `max_speed_kmh` under a mph field).
 - **Solution:** GitLab/GitHub-style sub-pages with a left nav, in conventional order: Walking, Profiles, Calories, History, Keyboard, Apple Health (setup QR at the end of its page), Advanced (Bluetooth name, host/port/threads). Each page has its own Save, which changes only that page's settings. Profiles become opt-in via a `profiles_enabled` switch, off by default; turning it off hides the picker, walker names, and history column/filter/CSV column but keeps profiles and session tags.
 - **Implementation:** `/settings/<section>` routes (`/settings` redirects to Walking); `_SETTINGS_SCHEMA` entries gain a section, and the switches join it as booleans; `settings_base.html` plus one template per section; `_active_profiles()` gates the profile UI on the switch. Per-section saving also makes 3.16's per-field feedback simpler.
 
