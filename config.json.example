@@ -15,5 +15,6 @@
   "keyboard_shortcuts_enabled": true,
   "apple_health_shortcut_name": "Log WalkingDad Workout",
   "apple_health_export_enabled": false,
+  "display_units": "imperial",
   "database_path": "walkingdad.db"
 }

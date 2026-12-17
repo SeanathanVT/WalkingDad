@@ -18,6 +18,7 @@ The official WalkingPad experience is a bloated mobile app that wants your email
 - **Speed presets**: Slow (speed floor), Moderate, and Max stops on a belt-speed ladder, plus incremental increase/decrease steppers. Click or drag the ladder to pick any speed; it's set when you let go
 - **Keyboard shortcuts**: `Space` pause/resume, `↑`/`W` and `↓`/`S` speed, `L`/`K`/`M` presets; press `?` for the list. Can be turned off in Settings
 - **Live tab title**: While walking, the browser tab shows speed and distance
+- **Imperial or metric**: The units button in the side rail switches every screen between mph/miles and km/h/km, Settings included, and every device uses the same choice. The treadmill, settings file, and history stay metric underneath, and CSV export and the Apple Health export are unchanged
 - **Ledger interface**: A side rail (a labelled bottom bar on phones), one title row per screen with its actions, and quiet panels of tabular numbers. Walking shows the belt speed large enough to read from the treadmill; Paused leads with the elapsed time. Confirmations use themed dialogs, and the layout adapts to laptop, tablet, and phone widths
 - **Session history**: Sessions saved to a local SQLite database (`data/walkingdad.db`) with full stats, pauses, and per-second speed/distance/steps samples; last 10 shown on the start screen. Includes CSV export, history clearing, and an **Edit** mode for deleting individual sessions. An existing `session_history.json` from an older version is imported automatically on first launch (the original is kept as `data/backups/session_history.json.bak-<timestamp>`).
 - **Profiles**: Each household member gets a profile (Settings); pick who's walking at Start; history, CSV export, and Clear follow that walker, and Edit can show everyone or reassign a session. Optional height and weight are stored for calorie estimates
@@ -122,7 +123,7 @@ The phone reaches WalkingDad at the computer's network address, so this needs Wa
 
 ## Configuration
 
-Every setting except `database_path` can be changed from the **Settings page** (gear in the side rail); all of them can be set by editing `data/config.json` directly. Copy `config.json.example` to `data/config.json` to get started; running without the file uses the built-in defaults shown below. Everything WalkingDad writes (settings, database, crash-recovery state, backups) lives in `data/`; files that older versions kept in the app folder are moved there automatically on first start.
+Every setting except `database_path` and `display_units` (the rail's units button) can be changed from the **Settings page** (gear in the side rail); all of them can be set by editing `data/config.json` directly. Copy `config.json.example` to `data/config.json` to get started; running without the file uses the built-in defaults shown below. Everything WalkingDad writes (settings, database, crash-recovery state, backups) lives in `data/`; files that older versions kept in the app folder are moved there automatically on first start.
 
 | Key | Default | Description |
 |---|---|---|
@@ -141,6 +142,7 @@ Every setting except `database_path` can be changed from the **Settings page** (
 | `keyboard_shortcuts_enabled` | `true` | Single-key shortcuts (`?` lists them) |
 | `apple_health_export_enabled` | `false` | Shows the Log to Apple Health prompt after each session; see [Apple Health Export](#apple-health-export) |
 | `apple_health_shortcut_name` | `"Log WalkingDad Workout"` | Must match the installed Shortcut's name exactly; see [Apple Health Export](#apple-health-export) |
+| `display_units` | `"imperial"` | `"imperial"` (mph, miles) or `"metric"` (km/h, km); set with the units button in the side rail. Display only: the keys above stay in km/h and per mile |
 | `database_path` | `"walkingdad.db"` | SQLite database file (relative to `data/`) |
 
 Changes to most settings take effect immediately via the Settings page. `host`, `port`, `waitress_threads`, and `database_path` require restarting the app.

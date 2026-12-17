@@ -23,6 +23,7 @@ _DEFAULTS = {
     "keyboard_shortcuts_enabled": True,
     "apple_health_shortcut_name": "Log WalkingDad Workout",
     "apple_health_export_enabled": False,
+    "display_units": "imperial",
     "database_path": "walkingdad.db",
 }
 
@@ -75,6 +76,7 @@ WAITRESS_THREADS: int             = _get("waitress_threads")
 KEYBOARD_SHORTCUTS_ENABLED: bool  = _get("keyboard_shortcuts_enabled")
 APPLE_HEALTH_SHORTCUT_NAME: str   = _get("apple_health_shortcut_name")
 APPLE_HEALTH_EXPORT_ENABLED: bool = _get("apple_health_export_enabled")
+DISPLAY_UNITS: str                = _get("display_units")
 DATABASE_PATH: str               = _get("database_path")
 
 

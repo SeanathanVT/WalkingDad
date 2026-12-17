@@ -97,22 +97,22 @@
             <div class="wd-set-body">
                 <div class="wd-grid">
                     <div class="wd-field">
-                        <label for="max_speed_kmh">Max speed (km/h)</label>
+                        <label for="max_speed_kmh">Max speed ({{ speed_unit }})</label>
                         <input type="number" id="max_speed_kmh" name="max_speed_kmh" value="{{ max_speed_kmh }}" step="0.1" min="1" class="wd-input"{{ invalid_attrs('max_speed_kmh') }}>
                         <small class="wd-hint">max_speed_kmh</small>
                     </div>
                     <div class="wd-field">
-                        <label for="min_speed_kmh">Min speed, the Slow preset (km/h)</label>
+                        <label for="min_speed_kmh">Min speed, the Slow preset ({{ speed_unit }})</label>
                         <input type="number" id="min_speed_kmh" name="min_speed_kmh" value="{{ min_speed_kmh }}" step="0.1" min="0.1" class="wd-input"{{ invalid_attrs('min_speed_kmh') }}>
                         <small class="wd-hint">min_speed_kmh</small>
                     </div>
                     <div class="wd-field">
-                        <label for="speed_step">Speed step (km/h)</label>
-                        <input type="number" id="speed_step" name="speed_step" value="{{ speed_step }}" step="0.1" min="0.1" class="wd-input"{{ invalid_attrs('speed_step') }}>
+                        <label for="speed_step">Speed step ({{ speed_unit }})</label>
+                        <input type="number" id="speed_step" name="speed_step" value="{{ speed_step }}" step="{{ '0.1' if metric else '0.01' }}" min="{{ '0.1' if metric else '0.01' }}" class="wd-input"{{ invalid_attrs('speed_step') }}>
                         <small class="wd-hint">speed_step</small>
                     </div>
                     <div class="wd-field">
-                        <label for="slow_walk_speed_kmh">Moderate preset (km/h)</label>
+                        <label for="slow_walk_speed_kmh">Moderate preset ({{ speed_unit }})</label>
                         <input type="number" id="slow_walk_speed_kmh" name="slow_walk_speed_kmh" value="{{ slow_walk_speed_kmh }}" step="0.1" min="0.1" class="wd-input"{{ invalid_attrs('slow_walk_speed_kmh') }}>
                         <small class="wd-hint">slow_walk_speed_kmh</small>
                     </div>
@@ -124,7 +124,7 @@
             <div class="wd-set-body">
                 <div class="wd-grid">
                     <div class="wd-field">
-                        <label for="kcal_per_mile">Calories per mile</label>
+                        <label for="kcal_per_mile">Calories per {{ "km" if metric else "mile" }}</label>
                         <input type="number" id="kcal_per_mile" name="kcal_per_mile" value="{{ kcal_per_mile }}" step="1" min="1" class="wd-input"{{ invalid_attrs('kcal_per_mile') }}>
                         <small class="wd-hint">kcal_per_mile</small>
                     </div>

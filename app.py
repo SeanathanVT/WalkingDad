@@ -61,6 +61,41 @@ def kcal_estimate(miles: float) -> float:
     return KCAL_PER_MILE * miles
 
 
+def _metric() -> bool:
+    return config.DISPLAY_UNITS == "metric"
+
+
+def _shown(km: float) -> float:
+    """km or km/h -> the unit the toggle picked; the pad, config and database stay metric."""
+    return km if _metric() else km * KM_TO_MI
+
+
+# Settings entered in the display unit: form key -> decimals shown. Speeds are stored in km/h, kcal_per_mile per mile.
+_UNIT_SETTINGS = {"max_speed_kmh": 1, "min_speed_kmh": 1, "speed_step": 2, "slow_walk_speed_kmh": 1, "kcal_per_mile": 0}
+
+
+def _unit_setting_factor(key: str) -> float:
+    if key == "kcal_per_mile":
+        return KM_TO_MI if _metric() else 1
+    return 1 if _metric() else KM_TO_MI
+
+
+def _shown_setting(key: str, stored):
+    factor = _unit_setting_factor(key)
+    if factor == 1:
+        return stored
+    shown = round(stored * factor, _UNIT_SETTINGS[key])
+    return int(shown) if key == "kcal_per_mile" else shown
+
+
+def _stored_setting(key: str, shown):
+    factor = _unit_setting_factor(key)
+    if factor == 1:
+        return shown
+    # Speeds land on the pad's 0.1 km/h resolution; calories stay whole.
+    return round(shown / factor) if key == "kcal_per_mile" else round(shown / factor, 1)
+
+
 def format_seconds_to_hms(total_seconds: int) -> str:
     """Converts total seconds to H:MM:SS string format."""
     total_seconds = int(total_seconds)
@@ -756,6 +791,9 @@ def inject_flags():
         "keyboard_shortcuts_enabled": config.KEYBOARD_SHORTCUTS_ENABLED,
         "hotkey": hotkey,
         "belt_transitioning": _belt_transitioning,
+        "metric": _metric(),
+        "speed_unit": "km/h" if _metric() else "mph",
+        "dist_unit": "km" if _metric() else "mi",
     }
 
 
@@ -1734,7 +1772,7 @@ def root():
         pending_restore = None
         if _pending_restore:
             pending_restore = {
-                "distance_mi": round(_pending_restore.get("current_distance_km", 0.0) * KM_TO_MI, 2),
+                "distance": _shown(_pending_restore.get("current_distance_km", 0.0)),
                 "steps": _pending_restore.get("current_steps", 0),
                 "calories": round(_pending_restore.get("current_calories", 0.0)),
                 "time_active": format_seconds_to_hms(_pending_restore.get("current_session_active_seconds", 0)),
@@ -1752,18 +1790,18 @@ def root():
 
     return render_template(
         template,
-        speed=current_speed_kmh * KM_TO_MI,
-        distance=current_distance_km * KM_TO_MI,
+        speed=_shown(current_speed_kmh),
+        distance=_shown(current_distance_km),
         steps=current_steps,
         calories=current_calories,
         time_active=time_active_display,
         walker_name=_session_walker_name(),
-        min_mph=MIN_SPEED_KMH * KM_TO_MI,
-        max_mph=MAX_SPEED_KMH * KM_TO_MI,
-        moderate_mph=SLOW_WALK_SPEED_KMH * KM_TO_MI,
-        resume_mph=resume_speed_kmh * KM_TO_MI,
+        min_speed=_shown(MIN_SPEED_KMH),
+        max_speed=_shown(MAX_SPEED_KMH),
+        moderate_speed=_shown(SLOW_WALK_SPEED_KMH),
+        resume_speed=_shown(resume_speed_kmh),
         ladder_kmh={"min": MIN_SPEED_KMH, "max": MAX_SPEED_KMH, "moderate": SLOW_WALK_SPEED_KMH, "step": SPEED_STEP},
-        km_to_mi=KM_TO_MI,
+        per_km=_shown(1),
     )
 
 
@@ -2070,6 +2108,8 @@ def _render_settings(profile_error=None, profile_form=None, status=200, invalid=
     # Not keyboard_shortcuts_enabled: base.html reads that to turn shortcuts on, which an unsaved form mustn't do.
     fields["shortcuts_switch_on"] = config.KEYBOARD_SHORTCUTS_ENABLED
     fields.update(values or {})
+    # What failed to parse stays as typed; everything else is stored units, shown in the display unit.
+    fields.update({key: _shown_setting(key, fields[key]) for key in _UNIT_SETTINGS.keys() - set(invalid)})
     return render_template(
         "settings.html",
         profiles=[_profile_view(p) for p in profiles],
@@ -2090,6 +2130,12 @@ def _parse_settings_form(form) -> tuple[dict, list]:
             updates[form_key] = cast(form.get(form_key, str(current)), current)
         except (ValueError, TypeError):
             invalid.append(form_key)
+            continue
+        # An unchanged field keeps its stored value, so converting it back can't drift it (6.0 km/h -> 3.7 mph -> 5.95).
+        if form_key in _UNIT_SETTINGS and form_key in form and updates[form_key] != _shown_setting(form_key, current):
+            updates[form_key] = _stored_setting(form_key, updates[form_key])
+        elif form_key in _UNIT_SETTINGS:
+            updates[form_key] = current
     return updates, invalid
 
 
@@ -2140,6 +2186,14 @@ def settings_page():
         return redirect(url_for("root", saved=1))
 
     return _render_settings()
+
+
+@app.route("/toggle_units", methods=["POST"])
+def toggle_units():
+    units = "imperial" if _metric() else "metric"
+    _write_config({"display_units": units})
+    config.DISPLAY_UNITS = units
+    return redirect(url_for("settings_page") if request.form.get("next") == "settings" else url_for("root"))
 
 
 @app.route("/profiles", methods=["POST"])
@@ -2570,8 +2624,11 @@ def _build_stats_payload() -> dict:
         "session_active": session_active,
         "is_running": belt_running,
         "belt_transitioning": _belt_transitioning,
-        "speed": round(current_speed_kmh * KM_TO_MI, 1),
-        "distance": round(current_distance_km * KM_TO_MI, 2),
+        "speed": round(_shown(current_speed_kmh), 1),
+        "distance": round(_shown(current_distance_km), 2),
+        "units": "metric" if _metric() else "imperial",
+        "speed_kmh": round(current_speed_kmh, 1),  # fixed units for scripts, whatever the display shows
+        "distance_km": round(current_distance_km, 2),
         "steps": current_steps,
         "calories": round(current_calories),
         "time_active": format_seconds_to_hms(current_session_active_seconds),

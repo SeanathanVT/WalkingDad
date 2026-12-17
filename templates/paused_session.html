@@ -30,13 +30,13 @@
         </div>
         <div style="display:grid;gap:6px">
             <span class="paused-fig" id="time_active">{{ time_active }}</span>
-            <p class="hint">Elapsed. The belt is stopped; Resume picks it up at {{ "%.1f"|format(resume_mph) }} mph.</p>
+            <p class="hint">Elapsed. The belt is stopped; Resume picks it up at {{ "%.1f"|format(resume_speed) }} {{ speed_unit }}.</p>
         </div>
-        {% with parked = true, speed = resume_mph %}{% include "_belt_ladder.html" %}{% endwith %}
+        {% with parked = true, speed = resume_speed %}{% include "_belt_ladder.html" %}{% endwith %}
     </section>
     <section class="panel s4" aria-label="This session">
         <dl class="ledger">
-            <div><dt>Distance</dt><dd><span id="distance">{{ "%.2f"|format(distance) }}</span><span class="unit">mi</span></dd></div>
+            <div><dt>Distance</dt><dd><span id="distance">{{ "%.2f"|format(distance) }}</span><span class="unit">{{ dist_unit }}</span></dd></div>
             <div><dt>Steps</dt><dd id="steps">{{ "{:,}".format(steps|int) }}</dd></div>
             <div><dt>Calories</dt><dd id="calories">{{ "%.0f"|format(calories) }}</dd></div>
         </dl>

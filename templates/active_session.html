@@ -18,7 +18,7 @@
             <p id="transitioning-hint" class="hint" role="status"{% if not belt_transitioning %} hidden{% endif %}><span class="spin" aria-hidden="true"></span>Getting the belt moving&hellip;</p>
         </div>
         <div class="speed-top">
-            <span class="speed-fig"><span id="speed">{{ "%.1f"|format(speed) }}</span><span class="unit">mph</span></span>
+            <span class="speed-fig"><span id="speed">{{ "%.1f"|format(speed) }}</span><span class="unit">{{ speed_unit }}</span></span>
             <div class="steppers">
                 <form method="post" action="{{ url_for('decrease_speed') }}" style="display:contents">
                     <button type="submit" class="step" id="btn-slower" aria-label="Decrease speed"{{ hotkey("ArrowDown S") }}{{ ' disabled' if belt_transitioning }}><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
@@ -34,7 +34,7 @@
     <section class="panel s4" aria-label="This session">
         <dl class="ledger">
             <div><dt>Time</dt><dd id="time_active">{{ time_active }}</dd></div>
-            <div><dt>Distance</dt><dd><span id="distance">{{ "%.2f"|format(distance) }}</span><span class="unit">mi</span></dd></div>
+            <div><dt>Distance</dt><dd><span id="distance">{{ "%.2f"|format(distance) }}</span><span class="unit">{{ dist_unit }}</span></dd></div>
             <div><dt>Steps</dt><dd id="steps">{{ "{:,}".format(steps|int) }}</dd></div>
             <div><dt>Calories</dt><dd id="calories">{{ "%.0f"|format(calories) }}</dd></div>
         </dl>
@@ -46,7 +46,7 @@
   // the backend's wake-up sequence finishes (up to several seconds on a slow connection), so the controls stay
   // disabled until belt_transitioning clears, not just during the on-submit window.
   var ladder = document.getElementById('belt-ladder');
-  var actionButtons = document.querySelectorAll('button[type="submit"]');
+  var actionButtons = document.querySelectorAll('#main button[type="submit"]');
   disableButtonsOnSubmit(actionButtons);
   initTransitioning('transitioning-hint', actionButtons, {{ belt_transitioning|tojson }});
 
@@ -74,29 +74,30 @@
   }
 
   var speedEl = document.getElementById('speed'), distanceEl = document.getElementById('distance');
+  var speedUnit = {{ speed_unit|tojson }}, distUnit = {{ dist_unit|tojson }};
   function updateTitle() {
-    var title = speedEl.textContent + ' mph · ' + distanceEl.textContent + ' mi - WalkingDad';
+    var title = speedEl.textContent + ' ' + speedUnit + ' · ' + distanceEl.textContent + ' ' + distUnit + ' - WalkingDad';
     if (document.title !== title) document.title = title;
   }
   updateTitle();
 
-  var minMph = {{ min_mph|round(1)|tojson }}, maxMph = {{ max_mph|round(1)|tojson }};
-  function showLadder(mph) {
-    var text = mph.toFixed(1);
+  var minSpeed = {{ min_speed|round(1)|tojson }}, maxSpeed = {{ max_speed|round(1)|tojson }};
+  function showLadder(speed) {
+    var text = speed.toFixed(1);
     ladder.setAttribute('aria-valuenow', text);
-    ladder.setAttribute('aria-valuetext', text + ' mph');
-    ladder.style.setProperty('--speed-frac', Math.min(1, Math.max(0, (mph - minMph) / ((maxMph - minMph) || 1))).toFixed(3));
-    document.querySelectorAll('.stop[data-mph]').forEach(function(s) {
-      if (Math.abs(parseFloat(s.dataset.mph) - mph) < 0.05) s.setAttribute('aria-current', 'true'); else s.removeAttribute('aria-current');
+    ladder.setAttribute('aria-valuetext', text + ' ' + speedUnit);
+    ladder.style.setProperty('--speed-frac', Math.min(1, Math.max(0, (speed - minSpeed) / ((maxSpeed - minSpeed) || 1))).toFixed(3));
+    document.querySelectorAll('.stop[data-speed]').forEach(function(s) {
+      if (Math.abs(parseFloat(s.dataset.speed) - speed) < 0.05) s.setAttribute('aria-current', 'true'); else s.removeAttribute('aria-current');
     });
   }
-  function showSpeed(mph) {
-    setStatValue(speedEl, mph.toFixed(1));
-    if (dragKmh === null) showLadder(mph);
+  function showSpeed(speed) {
+    setStatValue(speedEl, speed.toFixed(1));
+    if (dragKmh === null) showLadder(speed);
   }
 
   // Click or drag the ladder: the speed under the pointer shows while held and is set on release. Snaps like /set_speed.
-  var kmh = {{ ladder_kmh|tojson }}, miPerKm = {{ km_to_mi|tojson }}, dragKmh = null;
+  var kmh = {{ ladder_kmh|tojson }}, perKm = {{ per_km|tojson }}, dragKmh = null;
   var valueEl = document.getElementById('ladder-value'), setSpeedForm = document.getElementById('set-speed');
   function snapKmh(frac) {
     var k = kmh.min + frac * (kmh.max - kmh.min);
@@ -106,8 +107,8 @@
   function dragTo(e) {
     var r = ladder.getBoundingClientRect();
     dragKmh = snapKmh(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
-    showLadder(dragKmh * miPerKm);
-    valueEl.textContent = (dragKmh * miPerKm).toFixed(1) + ' mph';
+    showLadder(dragKmh * perKm);
+    valueEl.textContent = (dragKmh * perKm).toFixed(1) + ' ' + speedUnit;
   }
   function endDrag(send) {
     if (dragKmh === null) return;

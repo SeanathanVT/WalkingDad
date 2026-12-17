@@ -164,6 +164,7 @@ def test_inject_flags(app_state, monkeypatch):
         "apple_health_shortcut_name": "My Shortcut",
         "setup_shortcut_url": app._build_setup_shortcut_url(),
         "keyboard_shortcuts_enabled": True, "hotkey": app.hotkey, "belt_transitioning": False,
+        "metric": False, "speed_unit": "mph", "dist_unit": "mi",
     }
 
 
@@ -185,6 +186,9 @@ def test_build_stats_payload(app_state, monkeypatch):
         "belt_transitioning": True,
         "speed": round(4.0 * KM_TO_MI, 1),
         "distance": round(1.23456 * KM_TO_MI, 2),
+        "units": "imperial",
+        "speed_kmh": 4.0,
+        "distance_km": 1.23,
         "steps": 1500,
         "calories": 62,
         "time_active": "1:02:05",

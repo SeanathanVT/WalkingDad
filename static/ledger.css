@@ -279,7 +279,7 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 700; padding: 0 5px; b
   .shell { grid-template-columns: 1fr; }
   .rail { position: fixed; inset: auto 0 0 0; top: auto; height: auto; flex-direction: row; justify-content: space-around; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--border); }
   .rail .mark, .rail hr, .rail-gap { display: none; }
-  .ri { width: auto; min-width: 56px; height: 52px; display: grid; grid-template-rows: auto auto; gap: 2px; padding: 4px; }
+  .ri { width: auto; flex: 1 1 0; min-width: 0; max-width: 72px; height: 52px; display: grid; grid-template-rows: auto auto; gap: 2px; padding: 4px 0; }
   .ri .lbl { display: block; font-size: 11px; line-height: 13px; }
   .ri .tip, .ri-keys { display: none; }
   .canvas { padding-bottom: 96px; padding-top: 16px; }

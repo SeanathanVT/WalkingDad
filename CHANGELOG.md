@@ -6,6 +6,7 @@ All notable changes to WalkingDad will be documented in this file.
 
 ### Added
 
+- **Imperial or metric units** (ROADMAP 3.4). A units button in the side rail switches between mph/miles and km/h/km everywhere: Walking, the belt ladder, Paused, history, the tab title, and the Settings speed and calorie fields. The choice is saved with your settings, so every device shows the same units. CSV export and the Apple Health export don't change. For scripts, `/stats` adds `units`, `speed_kmh` and `distance_km`; `speed` and `distance` follow the chosen unit.
 - **Click or drag the belt ladder to pick any speed** (ROADMAP 3.23). On Walking, the speed under the pointer shows above the bar while you hold it, and the belt changes when you let go. It snaps to the speed step, or to Moderate or Max when they're nearer. Press Esc before letting go to cancel. The arrow keys, steppers, and presets work as before.
 
 ### Fixed

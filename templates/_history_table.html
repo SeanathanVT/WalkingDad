@@ -29,10 +29,10 @@
                     {% if show_walker_column %}<td data-walker-cell>{{ s.walker }}</td>{% endif %}
                     <td class="num">{{ s.start_time }}</td>
                     <td class="num">{{ s.duration_seconds // 60 }}m {{ s.duration_seconds % 60 }}s</td>
-                    <td class="num wd-dist"><span>{{ "%.2f"|format(s.distance_mi) }}</span> mi</td>
+                    <td class="num wd-dist"><span>{{ "%.2f"|format(s.distance_km if metric else s.distance_mi) }}</span> {{ dist_unit }}</td>
                     <td class="num">{{ "{:,}".format(s.steps|int) }}<span class="ph-unit"> steps</span></td>
                     <td class="num">{{ s.calories|round(0)|int }}<span class="ph-unit"> cal</span></td>
-                    <td class="num">{{ s.avg_speed_mph }} mph</td>
+                    <td class="num">{{ s.avg_speed_kmh if metric else s.avg_speed_mph }} {{ speed_unit }}</td>
                     <td class="history-actions">
                         <div class="wd-row-actions">
                             {% if profiles %}

@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import os
+import re
 import threading
 import time
 
@@ -212,3 +213,21 @@ def test_ladder_click_on_the_shown_speed_still_sends_mid_ramp(page, walking):
     since = len(app.controller.calls)
     page.mouse.click(x(0.48), y)
     assert ladder_commands(since) == [34]
+
+
+def test_unit_toggle_switches_every_open_page(page, walking, server):
+    other = page.context.new_page()
+    other.goto(server)
+    page.get_by_role("button", name="Units: mph").click()
+    expect(page.get_by_role("button", name="Units: km/h")).to_be_visible()
+    for p in (page, other):  # the other tab reloads on its next stats tick
+        expect(p.locator(".speed-fig .unit")).to_have_text("km/h")
+        expect(p).to_have_title(re.compile(r"^3\.0 km/h · \d+\.\d\d km - WalkingDad$"))
+    ladder, y, x = walking
+    page.mouse.move(x(0.1), y)
+    page.mouse.down()
+    page.mouse.move(x(0.5), y, steps=5)
+    expect(page.locator("#ladder-value")).to_have_text("3.4 km/h")
+    expect(ladder).to_have_attribute("aria-valuetext", "3.4 km/h")
+    page.keyboard.press("Escape")
+    page.mouse.up()

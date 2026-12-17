@@ -403,17 +403,14 @@ Shipping this surfaced a real gap it needed to close first: a dead BLE connectio
 
 ---
 
-### 3.4 Dual-Unit Display (Imperial / Metric Toggle)
-- **Status:** Planned
+### ✅ 3.4 Dual-Unit Display (Imperial / Metric Toggle)
+- **Status:** ✅ Complete
+- **Changelog:** `[Unreleased]`
 - **Priority:** Medium
+- **Files Modified:** `app.py`, `config.py`, `config.json.example`, `templates/base.html`, `templates/_belt_ladder.html`, `templates/_history_table.html`, `templates/active_session.html`, `templates/paused_session.html`, `templates/start_session.html`, `templates/settings.html`, `static/ledger.css`, `tests/conftest.py`, `tests/test_app_helpers.py`, `tests/test_routes.py`, `tests/test_browser_smoke.py`, `README.md`
 - **Problem:** The app always displays imperial units (mph, miles). Users who prefer metric must mentally convert or edit code constants.
-- **Solution:** Add a unit toggle (Imperial ↔ Metric) in the side rail that switches between mph/miles and km/h/km in real time. Store preference in `localStorage`.
-- **Implementation:**
-    - Return both imperial and metric values from `_build_stats_payload()` (shared by `/stats_stream` and `/stats`)
-    - Frontend toggles display based on user preference
-    - Add a toggle button next to the appearance toggle in the side rail
-    - Cover the live tab title (3.13) too, which shows mph like the page
-    - Cover the Settings speed fields too, which are entered in km/h while the rest of the UI shows mph (left as-is by 3.20)
+- **Solution:** A unit toggle in the side rail switches every displayed speed and distance between mph/mi and km/h/km, Settings included. The choice is a server-side setting, so every device agrees, server-rendered pages never flash the other unit, and the toggle works without JavaScript. The pad, `config.json`, and the database stay metric; CSV export and the Apple Health Shortcut input keep both units, unchanged by the toggle.
+- **Implementation:** `display_units` (`"imperial"` or `"metric"`) in config; the rail button posts to `/toggle_units`, which saves it and redirects back (to Settings when sent from there). `_shown()` in `app.py` is the one conversion from km or km/h, used by the page context and `_build_stats_payload()`, whose `speed` and `distance` follow the setting; its new `units` field makes any open page reload when another tab or device switches, and `speed_kmh` and `distance_km` stay metric for scripts reading `/stats`. The context processor gives templates `speed_unit`, `dist_unit`, and `metric`, which name the unit in the speed figure, distance, belt ladder (stop labels, `aria-valuetext`, the drag preview), the live tab title (3.13), Paused's resume speed, the pending-restore card, and the history table (from `legacy_record()`'s existing km and mi fields). `POST /set_speed` and the ladder's snapping stay in km/h. Settings shows the speed fields in the display unit (the step with two decimals in mph, since 0.6 km/h is 0.37 mph) and the calorie constant as Calories per km in metric. A field left unchanged keeps its stored value, so saving can't drift it (6.0 km/h shows as 3.7 mph, which is 5.95 km/h); a changed speed is converted and rounded to the pad's 0.1 km/h, a changed calorie value to a whole kcal per mile. On phones the bottom bar's items share its width, so its six items fit at 320 px (WCAG 1.4.10). `tests/test_routes.py` covers both units on Walking, Paused, the start screen, Settings display and save, and the toggle route, and checks that the Apple Health links and CSV are identical in both units; `tests/test_browser_smoke.py` switches units on Walking and checks a second open tab follows, the tab title, and the ladder's drag preview (about 4 s).
 
 ---
 

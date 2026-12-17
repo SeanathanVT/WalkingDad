@@ -21,7 +21,7 @@
 {% if pending_restore %}
 <div class="notice" role="region" aria-label="Interrupted session">
     <p>A session was interrupted before it was saved:
-        {{ "%.2f"|format(pending_restore.distance_mi) }} mi, {{ "{:,}".format(pending_restore.steps|int) }} steps,
+        {{ "%.2f"|format(pending_restore.distance) }} {{ dist_unit }}, {{ "{:,}".format(pending_restore.steps|int) }} steps,
         {{ pending_restore.calories }} cal, {{ pending_restore.time_active }}.</p>
     <div class="wd-btn-row">
         <form method="post" action="{{ url_for('restore_session') }}" style="display:contents">

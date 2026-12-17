@@ -203,7 +203,7 @@ def test_theme_menu_button_announces_a_menu(client):
 
 def test_active_controls_start_disabled_while_transitioning(client, running, monkeypatch):
     monkeypatch.setattr(app, "_belt_transitioning", True)
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/").get_data(as_text=True).split('<main ')[1]  # the rail's unit toggle stays usable
     for b in re.findall(r'<button [^>]*type="submit"[^>]*>', html):
         assert " disabled" in b, b
     assert 'aria-disabled="true"' in re.search(r'<div id="belt-ladder"[^>]*>', html).group(0)
@@ -743,6 +743,7 @@ def test_settings_get(client):
 
 
 def test_settings_post(client, monkeypatch):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", "metric")
     monkeypatch.setattr(app, "APPLE_HEALTH_EXPORT_ENABLED", True)
     new_max = config.MAX_SPEED_KMH - 0.5
     resp = client.post("/settings", data={
@@ -1459,3 +1460,136 @@ def test_set_session_walker_rejects_bad_input(client, walkers, app_state):
     active = storage.create_session("2026-01-01T08:00:00", None, None)
     assert client.post(f"/session/{active}/walker", data={"walker": kim}).status_code == 404
     assert storage.get_session(s1)["profile"] == sean
+
+
+# ── display units ──
+
+@pytest.fixture
+def unit_settings(monkeypatch):
+    for name, value in [("MIN_SPEED_KMH", 1.0), ("MAX_SPEED_KMH", 6.0), ("SLOW_WALK_SPEED_KMH", 4.5), ("SPEED_STEP", 0.6)]:
+        monkeypatch.setattr(app, name, value)
+        monkeypatch.setattr(config, name, value)
+    monkeypatch.setattr(config, "KCAL_PER_MILE", 95)
+
+
+def test_toggle_units_saves_and_returns(client):
+    resp = client.post("/toggle_units")
+    assert redirects_root(resp) and config.DISPLAY_UNITS == "metric"
+    with open(app._CONFIG_FILE) as f:
+        assert json.load(f)["display_units"] == "metric"
+    resp = client.post("/toggle_units", data={"next": "settings"})
+    assert resp.headers["Location"].endswith("/settings") and config.DISPLAY_UNITS == "imperial"
+
+
+@pytest.mark.parametrize(("page", "units", "label"), [("/", "imperial", "mph"), ("/settings", "metric", "km/h")])
+def test_rail_unit_toggle_names_the_current_unit(client, monkeypatch, page, units, label):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", units)
+    html = client.get(page).get_data(as_text=True)
+    form = re.search(r'<form method="post" action="/toggle_units".*?</form>', html, re.DOTALL).group(0)
+    assert f'aria-label="Units: {label}"' in form
+    assert ('name="next" value="settings"' in form) is (page == "/settings")
+
+
+@pytest.mark.parametrize(("units", "speed", "distance", "slow", "per_km"), [
+    ("imperial", "2.8 mph", "0.93", "0.6 mph", "0.621371"),
+    ("metric", "4.5 km/h", "1.50", "1.0 km/h", "1"),
+])
+def test_walking_follows_units(client, running, unit_settings, monkeypatch, units, speed, distance, slow, per_km):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", units)
+    monkeypatch.setattr(app, "current_speed_kmh", 4.5)
+    monkeypatch.setattr(app, "current_distance_km", 1.5)
+    html = client.get("/").get_data(as_text=True)
+    value, unit = speed.split()
+    assert f'<span id="speed">{value}</span><span class="unit">{unit}</span>' in html
+    assert f'<span id="distance">{distance}</span><span class="unit">{unit.replace("mph", "mi").replace("km/h", "km")}</span>' in html
+    assert f'aria-valuetext="{speed}"' in re.search(r'<div id="belt-ladder"[^>]*>', html).group(0)
+    assert re.search(rf'<button [^>]*class="stop"[^>]*aria-label="Slow, {slow}"', html)
+    assert f'perKm = {per_km}' in html and f'speedUnit = "{unit}"' in html
+
+
+def test_paused_follows_units(client, paused, unit_settings, monkeypatch):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", "metric")
+    html = client.get("/").get_data(as_text=True)
+    assert "Resume picks it up at 2.0 km/h." in html
+    assert 'aria-valuetext="2.0 km/h"' in html and '<span class="unit">km</span>' in html
+
+
+@pytest.mark.parametrize(("units", "row", "restore"), [
+    ("imperial", ("0.62</span> mi", "3.7 mph"), "0.93 mi,"),
+    ("metric", ("1.00</span> km", "6.0 km/h"), "1.50 km,"),
+])
+def test_history_and_restore_follow_units(client, monkeypatch, units, row, restore):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", units)
+    completed_session(datetime.now())
+    monkeypatch.setattr(app, "_pending_restore", pending_state())
+    html = client.get("/").get_data(as_text=True)
+    assert all(cell in html for cell in row)
+    assert restore in html
+
+
+def test_stats_follow_units(app_state, monkeypatch):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", "metric")
+    monkeypatch.setattr(app, "current_speed_kmh", 4.5)
+    monkeypatch.setattr(app, "current_distance_km", 1.234)
+    payload = app._build_stats_payload()
+    assert (payload["speed"], payload["distance"], payload["units"]) == (4.5, 1.23, "metric")
+    assert (payload["speed_kmh"], payload["distance_km"]) == (4.5, 1.23)
+
+
+def test_health_export_and_csv_ignore_units(client, monkeypatch):
+    monkeypatch.setattr(app, "APPLE_HEALTH_EXPORT_ENABLED", True)
+    completed_session(datetime.now())
+
+    def exports():
+        html = client.get("/").get_data(as_text=True)
+        return re.findall(r"shortcuts://x-callback-url/run-shortcut[^\"']+", html), client.get("/export_csv").data
+
+    imperial = exports()
+    monkeypatch.setattr(config, "DISPLAY_UNITS", "metric")
+    assert imperial[0] and exports() == imperial
+
+
+@pytest.mark.parametrize(("units", "shown"), [
+    ("imperial", {"max_speed_kmh": "3.7", "min_speed_kmh": "0.6", "speed_step": "0.37", "slow_walk_speed_kmh": "2.8",
+                  "kcal_per_mile": "95"}),
+    ("metric", {"max_speed_kmh": "6.0", "min_speed_kmh": "1.0", "speed_step": "0.6", "slow_walk_speed_kmh": "4.5",
+                "kcal_per_mile": "59"}),
+])
+def test_settings_fields_follow_units(client, unit_settings, monkeypatch, units, shown):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", units)
+    html = client.get("/settings").get_data(as_text=True)
+    assert ("Max speed (mph)" in html, "Calories per mile" in html) == ((units == "imperial"),) * 2
+    for key, value in shown.items():
+        assert re.search(rf'id="{key}"[^>]*value="{value}"', html), key
+
+
+@pytest.mark.parametrize(("units", "form", "stored"), [
+    # Unchanged fields keep their stored values instead of drifting through the conversion.
+    ("imperial", {"max_speed_kmh": "3.7", "speed_step": "0.37", "kcal_per_mile": "95"},
+     {"max_speed_kmh": 6.0, "speed_step": 0.6, "kcal_per_mile": 95}),
+    # Changed speeds land on the pad's 0.1 km/h.
+    ("imperial", {"max_speed_kmh": "4.0", "speed_step": "0.25"}, {"max_speed_kmh": 6.4, "speed_step": 0.4}),
+    ("metric", {"max_speed_kmh": "5.5", "kcal_per_mile": "59"}, {"max_speed_kmh": 5.5, "kcal_per_mile": 95}),
+    ("metric", {"kcal_per_mile": "60"}, {"kcal_per_mile": 97}),
+])
+def test_settings_save_converts_to_stored_units(client, unit_settings, monkeypatch, units, form, stored):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", units)
+    assert client.post("/settings", data=form).status_code == 302
+    with open(app._CONFIG_FILE) as f:
+        written = json.load(f)
+    assert {k: written[k] for k in stored} == stored
+    assert app.MAX_SPEED_KMH == written["max_speed_kmh"]
+
+
+def test_settings_invalid_shows_values_in_the_display_unit(client, unit_settings):
+    html = client.post("/settings", data={"max_speed_kmh": "4.0", "port": "abc"}).get_data(as_text=True)
+    assert re.search(r'id="max_speed_kmh"[^>]*value="4.0"', html)
+    assert re.search(r'id="speed_step"[^>]*value="0.37"', html)
+
+
+def test_metric_settings_show_and_save_exact_values(client, unit_settings, monkeypatch):
+    monkeypatch.setattr(config, "DISPLAY_UNITS", "metric")
+    monkeypatch.setattr(config, "MAX_SPEED_KMH", 5.55)
+    assert re.search(r'id="max_speed_kmh"[^>]*value="5.55"', client.get("/settings").get_data(as_text=True))
+    client.post("/settings", data={"max_speed_kmh": "5.5"})
+    assert config.MAX_SPEED_KMH == 5.5
