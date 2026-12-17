@@ -15,7 +15,7 @@ The official WalkingPad experience is a bloated mobile app that wants your email
 - **Web UI**: Control your treadmill from any browser on your local network
 - **Real-time stats**: Speed, distance, steps, calories, and active time, updated live
 - **Smart pause & resume**: Auto-detects when you step off; remembers your speed; configurable grace period prevents re-triggering on restart; a session left paused too long (default 30 min) is ended and saved automatically
-- **Speed presets**: Slow (speed floor), Moderate, and Max stops on a belt-speed ladder, plus incremental increase/decrease steppers
+- **Speed presets**: Slow (speed floor), Moderate, and Max stops on a belt-speed ladder, plus incremental increase/decrease steppers. Click or drag the ladder to pick any speed; it's set when you let go
 - **Keyboard shortcuts**: `Space` pause/resume, `↑`/`W` and `↓`/`S` speed, `L`/`K`/`M` presets; press `?` for the list. Can be turned off in Settings
 - **Live tab title**: While walking, the browser tab shows speed and distance
 - **Ledger interface**: A side rail (a labelled bottom bar on phones), one title row per screen with its actions, and quiet panels of tabular numbers. Walking shows the belt speed large enough to read from the treadmill; Paused leads with the elapsed time. Confirmations use themed dialogs, and the layout adapts to laptop, tablet, and phone widths

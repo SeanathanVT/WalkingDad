@@ -476,8 +476,8 @@ def test_speed_change_queued_under_session_lock(client, app_state, running, monk
 
 def test_speed_ignored_while_belt_transitioning(client, app_state, running, monkeypatch):
     monkeypatch.setattr(app, "_belt_transitioning", True)
-    for path in ("/increase_speed", "/decrease_speed", "/min_speed", "/slow_speed", "/max_speed"):
-        assert redirects_root(client.post(path))
+    for path in ("/increase_speed", "/decrease_speed", "/min_speed", "/slow_speed", "/max_speed", "/set_speed"):
+        assert redirects_root(client.post(path, data={"kmh": "3"}))
     assert app_state == []
 
 
@@ -492,9 +492,34 @@ def test_speed_step_rounds_not_truncates(client, app_state, running, speeds, mon
     assert app_state[0].cr_frame.f_locals["dev_speed"] == expected
 
 
-@pytest.mark.parametrize("path", ["/increase_speed", "/decrease_speed", "/min_speed", "/slow_speed", "/max_speed"])
+@pytest.mark.parametrize("path", ["/increase_speed", "/decrease_speed", "/min_speed", "/slow_speed", "/max_speed",
+                                  "/set_speed"])
 def test_speed_not_running(client, app_state, paused, path):
-    assert redirects_root(client.post(path))
+    assert redirects_root(client.post(path, data={"kmh": "3"}))
+    assert app_state == []
+
+
+@pytest.mark.parametrize(("kmh", "step", "moderate", "expected"), [
+    ("3.3", 0.5, 2.0, 35),  # nearest step from the floor
+    ("0.2", 0.5, 2.0, 10),  # below the floor
+    ("9", 0.5, 2.0, 60),  # above Max
+    ("5.95", 0.6, 4.5, 60),  # Max is off the 0.6 grid (5.8) but nearer
+    ("4.52", 0.6, 4.5, 45),  # Moderate is off the grid (4.6) but nearer
+    ("4.58", 0.6, 4.5, 46),
+    ("3.33", 0, 2.0, 33),  # a zero step doesn't divide by zero
+])
+def test_set_speed(client, app_state, running, speeds, monkeypatch, kmh, step, moderate, expected):
+    monkeypatch.setattr(app, "SPEED_STEP", step)
+    monkeypatch.setattr(app, "SLOW_WALK_SPEED_KMH", moderate)
+    assert redirects_root(client.post("/set_speed", data={"kmh": kmh}))
+    assert names(app_state) == ["_locked_change_speed"]
+    assert app_state[0].cr_frame.f_locals["dev_speed"] == expected
+    assert app._commanded_speed_kmh == expected / 10
+
+
+@pytest.mark.parametrize("data", [{}, {"kmh": ""}, {"kmh": "fast"}, {"kmh": "nan"}, {"kmh": "inf"}])
+def test_set_speed_rejects_non_numbers(client, app_state, running, data):
+    assert client.post("/set_speed", data=data).status_code == 400
     assert app_state == []
 
 

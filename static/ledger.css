@@ -179,10 +179,14 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 700; padding: 0 5px; b
 .step .bi { font-size: 22px; }
 /* the belt ladder: the belt's whole range, the presets as stops on it */
 .ladder { position: relative; padding-top: 4px; }
-.track { position: relative; height: 12px; border-radius: 999px; background: var(--raised); cursor: ew-resize; touch-action: none; }
+.track { position: relative; height: 12px; border-radius: 999px; background: var(--raised); cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .track .fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--speed-frac, 0) * 100%); min-width: 12px; border-radius: 999px; background: var(--hue); transition: width .3s var(--ease); }
 .track:focus-visible { outline-offset: 4px; border-radius: 999px; }
 .track[aria-disabled="true"] { cursor: not-allowed; }
+.track::after { content: ""; position: absolute; inset: -8px 0; }
+.track.dragging .fill { transition: none; }
+.track .ladder-value { position: absolute; bottom: calc(100% + 10px); left: calc(var(--speed-frac, 0) * 100%); translate: calc(var(--speed-frac, 0) * -100%) 0; padding: 2px 8px; border-radius: var(--radius-control);
+  background: var(--text); color: var(--surface); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .stops { position: relative; height: 52px; margin-top: 8px; }
 .stop { position: absolute; top: 0; translate: var(--tx, -50%) 0; left: calc(var(--at) * 100%); min-height: 44px; padding: 4px 10px; border-radius: var(--radius-control); border: 1px solid var(--control-quiet);
   background: var(--surface); color: var(--text); display: grid; justify-items: start; text-align: left; line-height: 16px; white-space: nowrap; }

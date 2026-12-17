@@ -4,6 +4,10 @@ All notable changes to WalkingDad will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Click or drag the belt ladder to pick any speed** (ROADMAP 3.23). On Walking, the speed under the pointer shows above the bar while you hold it, and the belt changes when you let go. It snaps to the speed step, or to Moderate or Max when they're nearer. Press Esc before letting go to cancel. The arrow keys, steppers, and presets work as before.
+
 ### Fixed
 
 - **A Bluetooth drop is noticed immediately** (ROADMAP 1.7). WalkingDad never registered for Bleak's disconnect notice, so a dropped connection went unnoticed until no status arrived for about 15 seconds (45 while idle or paused). It now pauses the session and starts reconnecting as soon as the connection drops.
